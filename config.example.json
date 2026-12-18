@@ -1,0 +1,16 @@
+{
+  "enabled": false,
+  "headless": false,
+  "companies": ["示例科技"],
+  "brand_ids": {"示例科技": "exampleCompany001"},
+  "aliases": {"示例科技": ["示例科技集团"]},
+  "keywords": ["数据分析"],
+  "exclude_roles": ["销售", "客服"],
+  "salary_min_daily": 200,
+  "salary_tolerance": 0,
+  "company_size_min": 1000,
+  "per_run": 1,
+  "per_day": 5,
+  "pages": 5,
+  "details_per_company": 10
+}

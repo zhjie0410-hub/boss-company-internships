@@ -1,0 +1,12 @@
+[Unit]
+Description=Run the company internship check with a private browser profile
+ConditionPathExists=%h/.boss-company-internships/armed
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/boss-company-internships
+Environment=TZ=Asia/Shanghai
+Environment=BOSS_HOME=%h/.boss-company-internships
+ExecStart=%h/.venvs/boss-internships/bin/python -X utf8 -B boss_auto.py scheduled
+TimeoutStartSec=50min
+UMask=0077

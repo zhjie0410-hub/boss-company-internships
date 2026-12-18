@@ -1,0 +1,11 @@
+[Unit]
+Description=Check the configured companies every three hours
+
+[Timer]
+OnCalendar=*-*-* 02,05,08,11,14,17,20,23:32:00 Asia/Shanghai
+AccuracySec=1min
+Persistent=false
+Unit=boss-internships.service
+
+[Install]
+WantedBy=timers.target

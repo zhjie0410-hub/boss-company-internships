@@ -1,0 +1,58 @@
+name: Offline checks and source package
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      TZ: Asia/Shanghai
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: 检查发布清单与敏感文件
+        run: python -B preflight.py
+      - name: 验证依赖
+        run: |
+          python -m pip install --disable-pip-version-check -r requirements.txt
+          python -B -c "import playwright.sync_api"
+      - name: 离线测试
+        run: |
+          python -B -m unittest discover -s tests -v
+          systemd-analyze calendar "$(sed -n 's/^OnCalendar=//p' deploy/boss-internships.timer)"
+      - name: 打包并核对清单
+        if: github.event_name != 'pull_request'
+        run: |
+          python -B preflight.py
+          git archive --format=zip --output="$RUNNER_TEMP/boss-company-internships.zip" HEAD
+          python -B - <<'PY'
+          import json, os, zipfile
+          from pathlib import Path
+          expected = json.loads(Path("deploy.spec.yaml").read_text(encoding="utf8"))["include"]
+          with zipfile.ZipFile(Path(os.environ["RUNNER_TEMP"])/"boss-company-internships.zip") as z:
+              paths = sorted(f.filename for f in z.infolist() if not f.is_dir())
+              if paths != sorted(expected) or z.testzip() is not None:
+                  raise SystemExit("源码包与清单不符或文件损坏")
+              print(f"源码包已核对，共 {len(paths)} 个文件")
+          PY
+      - name: 保存源码包
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: boss-company-internships
+          path: ${{ runner.temp }}/boss-company-internships.zip
+          if-no-files-found: error
+          retention-days: 14
