@@ -15,6 +15,7 @@ import time
 from boss_base import DATA, DB, LOG, SETTING, STORE, browser, runtime_guard
 from boss_detail import Decision, click_and_confirm, inspect_detail
 from boss_history import History
+from boss_notify import notify, retry_pending
 from boss_report import write_report
 from boss_source import (
     company_scan,
@@ -136,6 +137,7 @@ class Round:
         self.start = time.time()
         self.cfg = config(opt)
         self.jobs = {}
+        self.partial = False
         self.cache = {}
         self.report = dict(
             mode="scheduled" if live else "preview",
@@ -234,6 +236,7 @@ class Round:
                 stat["note"] = "检查时中止"
                 raise
             except Exception as e:
+                self.partial = True
                 stat["note"] = f"页面读取失败（{type(e).__name__}），跳过本公司"
                 LOG.warning("%s %s", target, stat["note"])
                 failures += 1
@@ -356,6 +359,8 @@ class Round:
             else "本次只预览，未点击沟通。"
         )
         self.write(msg, "完成")
+        if self.live and self.partial:
+            notify("partial")
         return 0
 
 
@@ -380,6 +385,8 @@ def execute(live):
         raise Stop("paused", "真实沟通开关未启用")
     with single_task():
         if live:
+            if not PAUSE.exists():
+                retry_pending()
             check_control(True, sig)
         else:
             PREVIEW.unlink(missing_ok=True)
@@ -410,6 +417,8 @@ def execute(live):
             task.write(
                 str(e), "暂停" if e.status in ("blocked", "login", "paused", "quota") else "已停止"
             )
+            if live and e.status not in ("paused", "busy"):
+                notify(e.status, uncertain=bool(task.report["unknown"]))
             if live and e.status not in ("paused", "quota"):
                 LOG.warning(str(e) + " 请查看 " + str(task.output))
             return 2
@@ -425,6 +434,8 @@ def execute(live):
 def main():
     runtime_guard()
     if not SETTING.is_file():
+        if sys.argv[1:] == ["scheduled"]:
+            notify("error")
         raise SystemExit("请先运行 python manage.py init 并编辑私人配置")
     handlers = [
         RotatingFileHandler(
@@ -445,6 +456,7 @@ def main():
     except Exception as e:
         LOG.exception("本轮异常 %s", type(e).__name__)
         if live:
+            notify("error")
             LOG.error("定向任务已中止，请查看运行日志。")
         return 1
 

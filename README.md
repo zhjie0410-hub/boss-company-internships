@@ -55,6 +55,14 @@ python -B manage.py status
 
 `自动投递记录.html`、`reports/` 和运行日志仅供本机查看。去重和限额依赖同一份 `state.db`、`定向记录.db`，无法统计未同步的手机操作。请勿同时在两台机器运行同一账号。
 
+## 可选的 PushPlus 提醒
+
+只在自己的运行主机上配置，先执行 `python -B manage.py init`。Windows 可使用 `python -m pip install pywin32` 和 `python -B boss_notify.py setup`，在隐藏输入提示中填入自己的推送密钥。程序使用当前 Windows 用户的 DPAPI 加密保存在私人目录。其他环境可以由主机的凭据管理工具向任务进程提供 `PUSHPLUS_TOKEN` 环境变量。不要写进仓库、服务文件、公开日志或命令行参数。
+
+执行 `python -B boss_notify.py test` 可发送一条独立的测试提醒，不会访问招聘页面。[PushPlus 返回 200 表示已受理](https://www.pushplus.plus/doc/guide/api.html)，最终送达请在接收端确认。未配置时默认关闭，GitHub Actions 禁止调用推送接口。
+
+真实调度遇到登录失效、安全验证、访问受限、平台额度用完、沟通结果待核实、公司页读取失败、超时或运行异常时会通知。只发送时间、固定的事件说明和处理建议，不转发验证码、网页内容、截图或原始异常。请在运行主机上自行完成验证。预览、已暂停的例行跳过和无异常完成均不发提醒。最近一条通知未获受理时，下次非手动暂停调度可在 12 小时内补发一次，不会因此重复沟通。
+
 ## 电脑关机后运行
 
 需要另一台持续开机、联网且由本人控制的主机。GitHub Actions 用于代码检查和打包。托管任务结束后运行环境会被回收，无法继承本机登录状态。请参阅 [GitHub 托管运行器说明](https://docs.github.com/en/actions/how-tos/manage-runners/github-hosted-runners/use-github-hosted-runners) 和 [Actions 使用条款](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features#actions)。

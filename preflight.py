@@ -45,7 +45,8 @@ DIRS = {
     "apply-fail",
 }
 FILES = """
-.env .env.* *.key *.pem *.p12 *.pfx *.jks credentials* secrets.* id_rsa* id_ed25519*
+.env .env.* *.key *.pem *.p12 *.pfx *.jks *.dpapi *.dpapi.tmp pushplus-pending.json
+credentials* secrets.* id_rsa* id_ed25519*
 config.json config.yaml config.yml *.local.* *state_env*.json *storage_state*.json
 *auth_state*.json *login_state*.json *cookie*.json cookies.txt *jobs.json *stats.json
 stop.json resume.md* resume.pdf resume.doc* resume.txt *简历*.pdf *简历*.doc*
@@ -55,6 +56,7 @@ stop.json resume.md* resume.pdf resume.doc* resume.txt *简历*.pdf *简历*.doc
 
 # 只报告类别，避免将敏感内容复制到 CI 日志。
 SIGNATURES = {
+    "疑似 32 位推送密钥": re.compile(r"(?i)(?<![a-f0-9])[a-f0-9]{32}(?![a-f0-9])"),
     "密钥或访问令牌": re.compile(
         r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----|(?:gh[pousr]_|github_pat_)[\w-]{16,}"
         r"|(?:AKIA|ASIA)[A-Z0-9]{16}|\bsk-[\w-]{18,}|xox[baprs]-[\w-]{12,}"

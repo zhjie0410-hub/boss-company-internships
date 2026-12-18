@@ -7,6 +7,9 @@
 *.p12
 *.pfx
 *.jks
+*.dpapi
+*.dpapi.tmp
+pushplus-pending.json
 id_rsa*
 id_ed25519*
 credentials*
