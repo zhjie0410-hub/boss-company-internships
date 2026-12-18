@@ -15,6 +15,7 @@ import time
 from boss_base import DATA, DB, LOG, SETTING, STORE, browser, runtime_guard
 from boss_detail import Decision, click_and_confirm, inspect_detail
 from boss_history import History
+from boss_login import LoginTimeout, process_jobs, verify_late_login
 from boss_notify import notify, retry_pending
 from boss_report import write_report
 from boss_source import (
@@ -99,7 +100,7 @@ def save_json(path, value):
     tmp.replace(path)
 
 
-def check_control(live, sig):
+def check_control(live, sig, *, allow_recheck=False):
     if live and PAUSE.exists():
         raise Stop("paused", "已手动暂停")
     if live and (
@@ -108,8 +109,33 @@ def check_control(live, sig):
         raise Stop("paused", "任务未启用或定向配置已变化")
     if live and SUSPEND.exists():
         reason = json.loads(SUSPEND.read_text(encoding="utf8"))
+        if allow_recheck and reason["status"] == "login" and reason.get("recheck_signature") == sig:
+            return True
         if reason["status"] != "quota" or reason["date"] == date.today().isoformat():
             raise Stop("paused", reason["reason"])
+    return False
+
+
+def recheck_login(sig):
+    def guard():
+        if not check_control(True, sig, allow_recheck=True):
+            raise Stop("paused", "等待登录状态已改变，停止复核")
+
+    try:
+        with browser() as page:
+            verify_late_login(page, guard)
+    except Stop as exc:
+        if exc.status in ("quota", "blocked"):
+            save_json(
+                SUSPEND, dict(date=date.today().isoformat(), status=exc.status, reason=str(exc))
+            )
+            notify(exc.status)
+        elif exc.status == "network":
+            notify("network")
+        raise
+    guard()
+    SUSPEND.unlink()
+    LOG.info("已确认登录恢复，即将检查定向任务。")
 
 
 @contextlib.contextmanager
@@ -138,6 +164,7 @@ class Round:
         self.cfg = config(opt)
         self.jobs = {}
         self.partial = False
+        self.attempted = False
         self.cache = {}
         self.report = dict(
             mode="scheduled" if live else "preview",
@@ -278,6 +305,7 @@ class Round:
             if not self.history.reserve(j, self.opt["per_run"], self.opt["per_day"]):
                 continue
             attempts += 1
+            self.attempted = True
             self.observe(j, "pending", "已预留名额，若中断则不自动重试")
             self.write("核实后发起沟通 · " + j["company"] + " " + j["title"])
             self.check()
@@ -348,9 +376,7 @@ class Round:
                     )
         self.write("正在核对专用浏览器和目标公司")
         with browser() as page:
-            candidates = self.scan(page)
-            if self.live:
-                self.send(page, candidates)
+            candidates = process_jobs(self, page)
         total = sum(c["cards"] for c in self.report["companies"])
         msg = f"已读取 {total} 个岗位，筛选出 {len(candidates)} 个候选。"
         msg += (
@@ -387,6 +413,8 @@ def execute(live):
         if live:
             if not PAUSE.exists():
                 retry_pending()
+            if check_control(True, sig, allow_recheck=True) is True:
+                recheck_login(sig)
             check_control(True, sig)
         else:
             PREVIEW.unlink(missing_ok=True)
@@ -409,15 +437,16 @@ def execute(live):
             return code
         except Stop as e:
             if live and e.status in ("login", "blocked", "quota"):
-                save_json(
-                    SUSPEND, dict(date=date.today().isoformat(), status=e.status, reason=str(e))
-                )
-                if e.status != "quota":
+                record = dict(date=date.today().isoformat(), status=e.status, reason=str(e))
+                if isinstance(e, LoginTimeout):
+                    record["recheck_signature"] = sig
+                save_json(SUSPEND, record)
+                if e.status != "quota" and not isinstance(e, LoginTimeout):
                     PREVIEW.unlink(missing_ok=True)
             task.write(
                 str(e), "暂停" if e.status in ("blocked", "login", "paused", "quota") else "已停止"
             )
-            if live and e.status not in ("paused", "busy"):
+            if live and e.status not in ("paused", "busy") and not isinstance(e, LoginTimeout):
                 notify(e.status, uncertain=bool(task.report["unknown"]))
             if live and e.status not in ("paused", "quota"):
                 LOG.warning(str(e) + " 请查看 " + str(task.output))

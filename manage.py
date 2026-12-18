@@ -8,7 +8,8 @@ import sqlite3
 
 import boss_auto as runner
 import boss_base as base
-from boss_detail import check_session
+from boss_login import LoginTimeout, home_ready, wait_for_login
+from boss_notify import notify
 from boss_history import History
 from boss_source import Stop
 
@@ -42,11 +43,16 @@ def login():
     runner.ARM.unlink(missing_ok=True)
     runner.PREVIEW.unlink(missing_ok=True)
     with base.browser(login=True) as page:
-        page.goto("https://www.zhipin.com/", wait_until="domcontentloaded", timeout=30000)
-        input("请在专用浏览器里手动登录，回到首页后按回车检查。")
-        result = check_session(page)
-        if result.status != "ready":
-            raise RuntimeError(result.reason)
+        try:
+            if not home_ready(page):
+                print("请在专用窗口手动登录，最多等待 5 分钟。")
+                wait_for_login(page, lambda: None, manual=True)
+        except LoginTimeout:
+            raise RuntimeError("等待已结束，请重新执行 login 完成登录") from None
+        except Stop as exc:
+            if exc.status in ("network", "blocked", "quota"):
+                notify(exc.status)
+            raise
     print("登录检查通过。请预览并核实结果后再启用。")
 
 

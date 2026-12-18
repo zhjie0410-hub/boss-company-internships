@@ -17,6 +17,14 @@ KEY_FILE = DATA / "pushplus.dpapi"
 PENDING = DATA / "pushplus-pending.json"
 RESUME = "处理完毕后，请重新预览并执行 python manage.py arm。"
 EVENTS = {
+    "first_login": (
+        "请在电脑上扫码登录",
+        "请在任务电脑的 BOSS 直聘官网窗口，用微信扫描当前二维码并按提示确认。需要短信验证时请在原页面操作。本次只检查登录，不会投递。",
+    ),
+    "login_wait": (
+        "定向投递正在等你登录",
+        "请在任务电脑的 BOSS 官网窗口用微信扫码确认，或在原页面完成验证码登录。5 分钟内确认会自动继续，超时后下一轮先检查登录状态。",
+    ),
     "blocked": (
         "安全验证或访问受限",
         "任务已暂停。请在专用浏览器检查 BOSS 官网，按页面提示手动验证。" + RESUME,
@@ -74,7 +82,9 @@ def _post(key, event, when, uncertain):
     content = f"发生时间 {timestamp}\n{help_text}"
     if uncertain and event != "uncertain":
         content += "\n本轮有沟通结果待核实，请检查 BOSS 消息，相关岗位不会自动重试。"
-    if time.time() - when > 300:
+    if time.time() - when > 300 and event in ("first_login", "login_wait"):
+        content = f"发生时间 {timestamp}\n上次登录提醒延迟发送。若尚未登录，请在任务电脑上用专用浏览器登录。"
+    elif time.time() - when > 300:
         content += "\n这是延迟送达的提醒，若已处理可忽略。"
     payload = {"title": f"BOSS 直聘 · {title}", "content": content, "template": "txt"}
     payload["token"] = key
