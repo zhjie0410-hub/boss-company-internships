@@ -1,0 +1,47 @@
+name: 登录入口单次兼容性检查
+on:
+  push:
+    branches:
+      - check/login-page-once-20261219
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event.created == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    outputs:
+      result: ${{ steps.page.outputs.result }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.13"
+      - name: 核对发布文件
+        run: python -B preflight.py
+      - name: 安装项目依赖和临时浏览器
+        run: |
+          python -m pip install -q -r requirements.txt
+          python -m playwright install --only-shell chromium
+      - name: 检查官网公开登录界面
+        id: page
+        run: python -B smoke_login_page.py
+
+  report:
+    needs: check
+    name: 页面结果 · ${{ needs.check.outputs.result }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    permissions: {}
+    steps:
+      - name: 汇总页面检查结果
+        env:
+          RESULT: ${{ needs.check.outputs.result }}
+        run: |
+          test -n "$RESULT"
+          echo "### $RESULT" >> "$GITHUB_STEP_SUMMARY"
+          echo "仅访问公开登录界面。未请求授权，未保存登录信息，未投递。" >> "$GITHUB_STEP_SUMMARY"

@@ -2,12 +2,13 @@
   "project": {
     "name": "boss-company-internships",
     "local_path": ".",
-    "branch": "main",
+    "branch": "check/login-page-once-20261219",
     "visibility": "public"
   },
   "include": [
     ".gitattributes",
     ".github/workflows/ci.yml",
+    ".github/workflows/login-page-check.yml",
     ".gitignore",
     "README.md",
     "boss_auto.py",
@@ -30,6 +31,7 @@
     "manage.py",
     "preflight.py",
     "requirements.txt",
+    "smoke_login_page.py",
     "tests/test_automation.py",
     "tests/test_detail.py",
     "tests/test_login.py",
