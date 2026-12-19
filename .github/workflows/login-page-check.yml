@@ -1,8 +1,8 @@
-name: 登录入口单次兼容性检查
+name: 单次核对登录页跳转域名
 on:
   push:
     branches:
-      - check/login-page-once-20261219
+      - check/login-destination-20261219
 
 permissions:
   contents: read
@@ -14,6 +14,8 @@ jobs:
     timeout-minutes: 6
     outputs:
       result: ${{ steps.page.outputs.result }}
+      target: ${{ steps.page.outputs.target }}
+      route: ${{ steps.page.outputs.route }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -33,7 +35,7 @@ jobs:
 
   report:
     needs: check
-    name: 页面结果 · ${{ needs.check.outputs.result }}
+    name: "观察到的地址 · ${{ needs.check.outputs.target }} · ${{ needs.check.outputs.result }} · ${{ needs.check.outputs.route }}"
     runs-on: ubuntu-24.04
     timeout-minutes: 1
     permissions: {}
@@ -41,7 +43,10 @@ jobs:
       - name: 汇总页面检查结果
         env:
           RESULT: ${{ needs.check.outputs.result }}
+          TARGET: ${{ needs.check.outputs.target }}
+          ROUTE: ${{ needs.check.outputs.route }}
         run: |
           test -n "$RESULT"
           echo "### $RESULT" >> "$GITHUB_STEP_SUMMARY"
+          printf '页面地址 `%s`\n\n主文档响应 `%s`\n\n' "$TARGET" "$ROUTE" >> "$GITHUB_STEP_SUMMARY"
           echo "仅访问公开登录界面。未请求授权，未保存登录信息，未投递。" >> "$GITHUB_STEP_SUMMARY"

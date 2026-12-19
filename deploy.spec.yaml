@@ -2,7 +2,7 @@
   "project": {
     "name": "boss-company-internships",
     "local_path": ".",
-    "branch": "check/login-page-once-20261219",
+    "branch": "check/login-destination-20261219",
     "visibility": "public"
   },
   "include": [
